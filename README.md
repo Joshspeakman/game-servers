@@ -12,6 +12,10 @@ runs a server, and everyone pastes its address into their launcher.
 | Diablo II (diablo-2-macos) | `servers/diablo-2-relay` | TCP 4000 | Multiplayer, Type: Online Server: **Server**; Listing, Room Name, Password; **Find a Game** |
 | Delta Force 1 and 2 (delta-force-macos) | `servers/delta-force-relay` | UDP 3568 | Multiplayer, Online: Online Server: **Server**; Listing, Room Name, Password; **Find a Game** |
 
+The launchers' room rows (Listing, Room Name, Password, Find a Game) come with each game's next release; until then
+these servers take the launchers already out there as they are (private rooms, joined by code). TimeSplitters' Windows
+and Linux launcher and Rainbow Six's Windows and Linux launcher join by code; their room rows follow.
+
 Every server is Python 3 with the standard library only, and holds many rooms at once: a host gets a room code and
 friends join with it. A host can make a room **Public**, so it shows under **Find a Game** in every launcher using the
 same server, and give it a **Password**: launchers send only a hash of it (SHA-256 of `room:` and the password, 16 hex
