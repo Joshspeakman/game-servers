@@ -1,0 +1,71 @@
+# Builds a server's image (linux/amd64) and pushes it to your Edgegap container registry.
+# Run it from the Actions tab: "Build server images", Run workflow, pick a server (or all).
+# Needs, in your fork: secrets EDGEGAP_REGISTRY_USERNAME and EDGEGAP_REGISTRY_TOKEN, and the variable
+# EDGEGAP_REGISTRY_PROJECT (all three on Edgegap's Container Registry page). See docs/EDGEGAP.md.
+name: Build server images
+on:
+  workflow_dispatch:
+    inputs:
+      server:
+        description: Which server
+        type: choice
+        default: all
+        options: [all, goldeneye-uplink, rainbow-six-relay, recompose-online-server, diablo-2-relay, delta-force-relay]
+permissions:
+  contents: read
+concurrency:
+  group: build-${{ inputs.server }}
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: goldeneye-uplink,        image: goldeneye-uplink-server }
+          - { name: rainbow-six-relay,       image: rainbow-six-relay }
+          - { name: recompose-online-server, image: recompose-online-server }
+          - { name: diablo-2-relay,          image: diablo-2-relay }
+          - { name: delta-force-relay,       image: delta-force-relay }
+    env:
+      WANTED: ${{ inputs.server == 'all' || inputs.server == matrix.name }}
+      REGISTRY: registry.edgegap.com
+      PROJECT: ${{ vars.EDGEGAP_REGISTRY_PROJECT }}
+    steps:
+      - name: Settings
+        if: env.WANTED == 'true'
+        env:
+          U: ${{ secrets.EDGEGAP_REGISTRY_USERNAME }}
+          T: ${{ secrets.EDGEGAP_REGISTRY_TOKEN }}
+        run: |
+          missing=""
+          [ -n "$U" ] || missing="$missing secret EDGEGAP_REGISTRY_USERNAME,"
+          [ -n "$T" ] || missing="$missing secret EDGEGAP_REGISTRY_TOKEN,"
+          [ -n "$PROJECT" ] || missing="$missing variable EDGEGAP_REGISTRY_PROJECT,"
+          if [ -n "$missing" ]; then echo "::error::Add in Settings, Secrets and variables, Actions:${missing%,} (docs/EDGEGAP.md)"; exit 1; fi
+      - uses: actions/checkout@v4
+        if: env.WANTED == 'true'
+      - name: Tag
+        if: env.WANTED == 'true'
+        id: tag
+        run: echo "tag=${GITHUB_SHA::12}" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v3
+        if: env.WANTED == 'true'
+      - uses: docker/login-action@v3
+        if: env.WANTED == 'true'
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ secrets.EDGEGAP_REGISTRY_USERNAME }}
+          password: ${{ secrets.EDGEGAP_REGISTRY_TOKEN }}
+      - uses: docker/build-push-action@v6
+        if: env.WANTED == 'true'
+        with:
+          context: servers/${{ matrix.name }}
+          platforms: linux/amd64
+          push: true
+          provenance: false
+          tags: ${{ env.REGISTRY }}/${{ env.PROJECT }}/${{ matrix.image }}:${{ steps.tag.outputs.tag }}
+      - name: Summary
+        if: env.WANTED == 'true'
+        run: echo "Pushed \`${{ env.REGISTRY }}/${{ env.PROJECT }}/${{ matrix.image }}:${{ steps.tag.outputs.tag }}\`" >> "$GITHUB_STEP_SUMMARY"
